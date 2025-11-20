@@ -30,9 +30,10 @@ struct stack_entries
 {
     unsigned int size;  // Число стеков
     stack_entry_t head; // Указатель на первую вершину
+    stack_entry_t tail; // Указатель на последнюю вершину
 };
 
-static struct stack_entries entries = {0u, NULL};
+static struct stack_entries entries = {0u, NULL, NULL};
 
 // Вспомогательный стек освобождённых хэндлеров
 struct handler_stack
@@ -103,6 +104,7 @@ hstack_t stack_new(void)
         }
         return -1;
     }
+
     stack->handler = new_handler;
     stack->size = 0u;
     stack->node = NULL;
@@ -111,12 +113,10 @@ hstack_t stack_new(void)
     // Помещаем вершину в список стеков
     if (entries.head == NULL){
         entries.head = stack;
+        entries.tail = stack;
     } else {
-        stack_entry_t entry = entries.head;
-        while(entry->next){
-            entry = entry->next;
-        }
-        entry->next = stack;
+        entries.tail->next = stack;
+        entries.tail = stack;
     }
     entries.size++;
     
@@ -148,6 +148,10 @@ void stack_free(const hstack_t hstack)
         // Заменяем голову и чистим прежнюю
         stack_entry_t entry = entries.head;
         entries.head = entries.head->next;
+        // Если удаляли единственный элемент, обновляем tail
+        if (entries.head == NULL) {
+            entries.tail = NULL;
+        }
         free(entry);
         entries.size--;
         handler_push(freed_handler);
@@ -163,8 +167,12 @@ void stack_free(const hstack_t hstack)
                 node_t current_node = current_entry->node;
                 nodes_free(current_node);
                 
-                // Передаём указатель на следующий элемент в предыдущий
-                previous_entry->next = current_entry->next; 
+                // Передаём указатель на следующий элемент текущего узла в предыдущий
+                previous_entry->next = current_entry->next;
+                // Если удаляем последний элемент, обновляем tail
+                if (current_entry == entries.tail) {
+                    entries.tail = previous_entry;
+                }
                 free(current_entry);
                 entries.size--;
                 handler_push(freed_handler);
@@ -261,4 +269,3 @@ unsigned int stack_pop(const hstack_t hstack, void* data_out, const unsigned int
 
     return 0;
 }
-
